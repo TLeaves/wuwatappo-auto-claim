@@ -1,0 +1,16 @@
+# Python 字节码
+__pycache__/
+*.py[cod]
+
+# 运行/标定生成的截图与调试图
+/capture.bmp
+/wuwatappo_calib_debug.bmp
+
+# 调试临时目录（截图、一次性脚本、pip 临时目录）
+tmp/
+
+# 系统/编辑器杂项
+Thumbs.db
+Desktop.ini
+
+/dist/
