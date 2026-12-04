@@ -5,7 +5,7 @@
 
 - 纯 Python 3 + ctypes，**不用 pip 装任何东西**，下载即跑
 - 每分钟轻手轻脚地看一眼，**不打扰你正在做的事**
-- 桌宠拖到屏幕哪里都行，重新拾取一下就能跟上
+- 桌宠放默认位置可以不用标定直接用；想拖到自定义位置，需要 pick 标定一下
 
 ## 它替你做了什么
 
@@ -28,23 +28,51 @@ WuwaTappo 桌宠有个小设定：键盘鼠标每累计 1000 次点击，送你�
 
 ## 快速开始
 
+根据你有没有把桌宠（自己的）拖动到自定义位置，有两种使用方式。
+
+### 路线 A：桌宠保持默认位置（offset 模式，最省事，推荐）
+
+桌宠就停在默认位置（开启 Windows 状态栏时的屏幕右下角）不动的话，
+**不需要做任何标定**，直接用默认的 offset 模式：
+
 ```bash
-# ① 第一次用（或桌宠拖动后）：把桌宠拖到你喜欢的位置，按提示点两下拾取锚点
+# ① 确认状态识别正确（倒计时/宝箱）
+python wuwatappo_locate.py status
+
+# ② （可选）先看一轮它打算做什么（只观察，不点击、不连点）
+python wuwatappo_watcher.py --dry-run --once
+
+# ③ 确认没问题就正式开工，Ctrl+C 随时停止，加上 --mode offset 参数可以强制指定使用 offset 模式（即使用过 pick 标定）
+python wuwatappo_watcher.py
+```
+
+之后每次开机跑 ① + ③ 就行。万一 `status` 识别不对（比如换了分辨率/缩放），重启桌宠应用（或者手动把桌宠拖到桌面右下角），如果还是有问题，就
+跑一次 `python wuwatappo_locate.py calibrate` 重新标定固定偏移即可。
+
+### 路线 B：想把桌宠拖到自定义位置（pick 模式）
+
+**只有**想把桌宠拖离默认位置时才需要 pick 标定。把桌宠拖到你喜欢的位置后：
+
+```bash
+# ① 按提示点两下拾取锚点（先点桌宠中心，再点一个可见的标签/宝箱，如果有的话）
 python wuwatappo_locate.py pick
 
-# ② 开 watcher 之前：确认状态识别正确
+# ② 确认状态识别正确（倒计时/宝箱）
 python wuwatappo_locate.py status
 
 # ③ （可选）先看一轮它打算做什么（只观察，不点击、不连点）
 python wuwatappo_watcher.py --dry-run --once
 
-# ④ 确认没问题就正式开工，Ctrl+C 随时停止
+# ④ 确认没问题就正式开工，Ctrl+C 随时停止，经过 pick 标定后会自动使用 pick 模式，另外，加上 --mode pick 参数可以强制指定使用 pick 模式
 python wuwatappo_watcher.py
 ```
 
-**第 ② 步别省**：先用 `status` 确认当前识别到的状态（倒计时/宝箱）是对的，
-再启动 watcher。锚点会记进配置文件，之后每次开机跑 ② + ④ 就行；
-只有把桌宠拖到别处时才需要重跑一次 ①。
+之后每次开机跑 ② + ④ 就行；**只有把桌宠拖到别处时才需要重跑一次 ①**。
+
+> **status 这步别省**：先确认当前识别到的状态（倒计时/宝箱）是对的，
+> 再启动 watcher。
+> 小提示：如果之前做过 pick、现在又把桌宠放回了默认位置，
+> 加 `--mode offset` 可强制走默认偏移（`status`/`watcher` 都支持）。
 
 ## 工作方式
 
@@ -71,7 +99,10 @@ python wuwatappo_watcher.py
   你正按着左键拖拽、或鼠标在快速移动时，开箱会推迟到下一轮——
   反正宝箱不会跑，晚开无损失。
 
-### 桌宠拖走了怎么办
+### 桌宠拖走了怎么办（pick 模式）
+
+这个小节只针对把桌宠拖到自定义位置（pick 模式）的情况；
+对于要求桌宠保持默认位置的模式（offset 模式），需要你手动将桌宠恢复到默认位置。
 
 如果日志里出现 **"桌宠可能已拖动，请重新运行 pick"** 的警告，
 说明它发现锚点和桌宠对不上了：请重新运行
@@ -83,9 +114,9 @@ python wuwatappo_watcher.py
 ```bash
 python wuwatappo_watcher.py                  # 正式运行（Ctrl+C 停止）
 python wuwatappo_watcher.py --dry-run --once # 观察一轮状态与决策，不动作
-python wuwatappo_locate.py pick              # 桌宠换了位置后重新拾取锚点
 python wuwatappo_locate.py status            # 手动看一眼当前识别到什么
-python wuwatappo_locate.py calibrate         # offset 模式标定（桌宠停在初始位置时用）
+python wuwatappo_locate.py pick              # pick 模式重新标定（拖动桌宠后才需要）
+python wuwatappo_locate.py calibrate         # offset 模式重新标定（识别不准时才需要）
 ```
 
 ### watcher 常用参数
@@ -105,22 +136,23 @@ python wuwatappo_locate.py calibrate         # offset 模式标定（桌宠停�
 
 ## 两种定位方式（一般不用操心）
 
-桌宠可以随意拖动，所以定位有两套算法，配置共用一份 `wuwatappo_slots.json`，
+定位有两套算法，配置共用一份 `wuwatappo_slots.json`，
 各存各的数据、互不覆盖：
 
 | `--mode` | 怎么找 | 适合 |
 |---|---|---|
-| `pick` 拾取识别（推荐） | `pick` 时点一下桌宠记住它，之后在它附近局部检测 | 桌宠想拖到哪就拖到哪 |
-| `offset` 偏移计算 | `calibrate` 标定固定偏移，按窗口位置换算 | 桌宠停在初始位置（开启 Windows 状态栏时的右下角）不动 |
+| `offset` 偏移计算 | 配置里的固定偏移 + 窗口位置换算（可用 `calibrate` 重测） | 桌宠停在默认位置（开启 Windows 状态栏时的右下角）不动——**无需标定，直接可用** |
+| `pick` 拾取识别 | `pick` 时点一下桌宠记住它，之后在它附近局部检测 | **仅在**想把桌宠拖到自定义位置时用 |
 | `auto`（默认） | 配置里有锚点就用 pick，否则用 offset | 不想操心时 |
 
-> `offset` 模式适合桌宠**一直停在初始位置**（开启 Windows 状态栏前提下的
-> 屏幕右下角）的情况。桌宠一旦被拖动过，标定的固定偏移就可能失灵——
-> 这时请改用 `pick` 模式重新拾取。
+> **桌宠保持默认位置就用 offset，不需要跑 pick**。pick 只是给"想把桌宠拖到
+> 任意位置"的场景准备的：桌宠一旦被拖动过，固定偏移就会失灵，
+> 这时才需要 pick 重新拾取锚点。offset 的固定偏移如果识别不准
+> （换分辨率/缩放比例等），跑一次 `calibrate` 重新标定即可。
 
-第一次用请走 `pick`（引导两击拾取：先点桌宠中心，再点一个可见的标签/宝箱；
-也可以 `--pick-by key` 悬停按 F8）。拾取会记录桌宠和标签的特征，
-运行期只读局部像素做判断，不做全屏扫描。
+想自定义位置时才走 `pick`（引导两击拾取：先点桌宠中心，
+再点一个可见的标签/宝箱（可选）。
+拾取会记录桌宠和标签的特征，运行期只读局部像素做判断，不做全屏扫描。
 
 ## 文件说明
 
